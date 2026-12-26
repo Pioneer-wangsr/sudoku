@@ -22,6 +22,13 @@ I18n::Dict english = {
     {I18n::Key::CANDIDATE_LABEL, "Candidates"},
     {I18n::Key::CANDIDATE_NONE, "current cell is fixed or filled, no candidates"},
     {I18n::Key::CANDIDATE_EMPTY, "None"},
+    {I18n::Key::MODE_LABEL, "Mode"},
+    {I18n::Key::MODE_NORMAL, "Normal fill"},
+    {I18n::Key::MODE_NOTE, "Note"},
+    {I18n::Key::MODE_TOGGLE_TIP, "press n to toggle"},
+    {I18n::Key::NOTE_LABEL, "Notes"},
+    {I18n::Key::NOTE_EMPTY, "None"},
+    {I18n::Key::NOTE_NONE, "current cell is fixed or filled, no notes"},
 };
 I18n::Dict chinese = {
     {I18n::Key::ASK_KEY_MAP, "设置按键模式: 1 WASD 2 VIM"},
@@ -43,6 +50,13 @@ I18n::Dict chinese = {
     {I18n::Key::CANDIDATE_LABEL, "候选数字"},
     {I18n::Key::CANDIDATE_NONE, "当前格不可填，无候选数字"},
     {I18n::Key::CANDIDATE_EMPTY, "无"},
+    {I18n::Key::MODE_LABEL, "模式"},
+    {I18n::Key::MODE_NORMAL, "普通填写"},
+    {I18n::Key::MODE_NOTE, "笔记"},
+    {I18n::Key::MODE_TOGGLE_TIP, "按 n 切换"},
+    {I18n::Key::NOTE_LABEL, "笔记"},
+    {I18n::Key::NOTE_EMPTY, "无"},
+    {I18n::Key::NOTE_NONE, "当前格不可填写，无笔记"},
 };
 
 // Default English

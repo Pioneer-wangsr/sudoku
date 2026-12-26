@@ -27,6 +27,7 @@ struct KeyMap
     const char ESC = 0x1B;
     const char U = 0x75;
     const char CANDIDATE = 0x63; // 'c'：开关候选数字提示
+    const char NOTE = 0x6E;      // 'n'：切换普通填写/笔记模式
     char UP;
     char LEFT;
     char DOWN;

@@ -32,6 +32,13 @@ class I18n {
     CANDIDATE_LABEL,
     CANDIDATE_NONE,
     CANDIDATE_EMPTY,
+    MODE_LABEL,
+    MODE_NORMAL,
+    MODE_NOTE,
+    MODE_TOGGLE_TIP,
+    NOTE_LABEL,
+    NOTE_EMPTY,
+    NOTE_NONE,
   };
   using Dict = std::map<Key, std::string>;
 

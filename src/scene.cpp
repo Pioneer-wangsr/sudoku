@@ -86,6 +86,7 @@ void CScene::printUnderline(int line_no) const {
 void CScene::init()
 {
     memset(_map, UNSELECTED, sizeof(_map));
+    memset(_notes, 0, sizeof(_notes)); // 场景初始化时清空全部笔记，保证干净状态
 
     int col = 0;
     int row = 0;
@@ -262,17 +263,39 @@ void CScene::play()
         key = static_cast<char>(_getch());
         if (key >= '0' && key <= '9')
         {
-            CCommand oCommand(this);
-            if (!oCommand.execute(key - '0'))
+            if (_note_mode)
             {
-                std::cout << "this number can't be modified." << std::endl;
-            }
-            else
-            {
-                _vCommand.push_back(std::move(oCommand));  // XXX: move without move constructor
+                // 笔记模式：0 清空当前格笔记，1-9 切换该数字笔记
+                handleNoteInput(key - '0');
                 show();
                 continue;
             }
+            else
+            {
+                // 普通填写模式
+                CCommand oCommand(this);
+                if (!oCommand.execute(key - '0'))
+                {
+                    std::cout << "this number can't be modified." << std::endl;
+                }
+                else
+                {
+                    // 向可编辑格填入正式数字(1-9)成功后，清除该格笔记
+                    int fillValue = key - '0';
+                    if (fillValue >= 1 && fillValue <= 9)
+                        clearNoteAt(_cur_point);
+                    _vCommand.push_back(std::move(oCommand));  // XXX: move without move constructor
+                    show();
+                    continue;
+                }
+            }
+        }
+        if (key == keyMap->NOTE || key == 'N')
+        {
+            // 切换普通填写 / 笔记模式
+            _note_mode = !_note_mode;
+            show();
+            continue;
         }
         if (key == keyMap->CANDIDATE || key == 'C')
         {
@@ -502,11 +525,91 @@ std::vector<int> CScene::getCandidates(const point_t &p) const
     return candidates;
 }
 
-// 棋盘下方状态栏：显示候选提示开关状态，以及当前格候选数字
+// 判断某格是否为可编辑空格：初始被擦除且尚未填入正式数字
+bool CScene::isEditable(const point_t &p) const
+{
+    const point_value_t &pv = _map[p.x + p.y * 9];
+    return pv.state == State::ERASED && pv.value == 0;
+}
+
+// 笔记模式下的数字按键处理：0 清空，1-9 切换对应数字笔记
+void CScene::handleNoteInput(int num)
+{
+    // 仅对可编辑空格维护笔记，其它格忽略
+    if (!isEditable(_cur_point))
+        return;
+
+    int idx = _cur_point.x + _cur_point.y * 9;
+    if (num == 0)
+    {
+        _notes[idx] = 0; // 清空当前格全部笔记
+    }
+    else if (num >= 1 && num <= 9)
+    {
+        // 允许记录任意 1-9，即使不符合当前候选条件也不拦截
+        _notes[idx] ^= static_cast<uint16_t>(1u << (num - 1));
+    }
+}
+
+// 清除某格的全部笔记
+void CScene::clearNoteAt(const point_t &p)
+{
+    _notes[p.x + p.y * 9] = 0;
+}
+
+// 获取某格的全部笔记数字（升序）
+std::vector<int> CScene::getNotes(const point_t &p) const
+{
+    std::vector<int> notes;
+    uint16_t mask = _notes[p.x + p.y * 9];
+    for (int n = 1; n <= 9; ++n)
+    {
+        if (mask & static_cast<uint16_t>(1u << (n - 1)))
+            notes.push_back(n);
+    }
+    return notes;
+}
+
+// 棋盘下方状态栏：显示当前编辑模式、当前格笔记，以及候选提示开关状态与候选数字
 void CScene::printStatusBar() const
 {
     const I18n &i18n = I18n::Instance();
 
+    // 1) 当前编辑模式（品红色），与其它信息区分
+    std::cout << Color::Modifier(Color::BOLD, Color::BG_DEFAULT, Color::FG_MAGENTA)
+              << i18n.Get(I18n::Key::MODE_LABEL) << ": "
+              << (this->_note_mode ? i18n.Get(I18n::Key::MODE_NOTE)
+                                   : i18n.Get(I18n::Key::MODE_NORMAL))
+              << "  (" << i18n.Get(I18n::Key::MODE_TOGGLE_TIP) << ")"
+              << Color::Modifier() << std::endl;
+
+    // 2) 当前格笔记（黄色），与正式数字、系统候选明确区分
+    std::cout << Color::Modifier(Color::BOLD, Color::BG_DEFAULT, Color::FG_YELLOW)
+              << i18n.Get(I18n::Key::NOTE_LABEL) << ": ";
+    if (isEditable(_cur_point))
+    {
+        std::vector<int> notes = getNotes(_cur_point);
+        if (notes.empty())
+        {
+            std::cout << i18n.Get(I18n::Key::NOTE_EMPTY);
+        }
+        else
+        {
+            for (size_t i = 0; i < notes.size(); ++i)
+            {
+                if (i > 0) std::cout << ' ';
+                std::cout << notes[i];
+            }
+        }
+    }
+    else
+    {
+        // 固定格或已填正式数字格：无可记录笔记
+        std::cout << i18n.Get(I18n::Key::NOTE_NONE);
+    }
+    std::cout << Color::Modifier() << std::endl;
+
+    // 3) 候选数字提示（青色），保持原有逻辑
     std::cout << Color::Modifier(Color::BOLD, Color::BG_DEFAULT, Color::FG_CYAN)
               << i18n.Get(I18n::Key::CANDIDATE_HINT) << ": "
               << (this->_show_candidates ? i18n.Get(I18n::Key::CANDIDATE_ON)
