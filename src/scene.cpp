@@ -263,28 +263,34 @@ void CScene::play()
         key = static_cast<char>(_getch());
         if (key >= '0' && key <= '9')
         {
+            int inputValue = key - '0';
             if (_note_mode)
             {
                 // 笔记模式：0 清空当前格笔记，1-9 切换该数字笔记
-                handleNoteInput(key - '0');
+                CCommand oCommand(this, inputValue == 0 ? CommandType::NOTE_CLEAR
+                                                         : CommandType::NOTE_TOGGLE);
+                if (oCommand.execute(inputValue))
+                {
+                    _vCommand.push_back(std::move(oCommand));
+                }
                 show();
                 continue;
             }
             else
             {
-                // 普通填写模式
+                // 普通填写模式：填入/改写/清除正式数字
                 CCommand oCommand(this);
-                if (!oCommand.execute(key - '0'))
+                if (!oCommand.execute(inputValue))
                 {
-                    std::cout << "this number can't be modified." << std::endl;
+                    // 仅固定格给出提示；空格按 0、写入相同数字等无效操作静默
+                    if (isFixedCell(_cur_point))
+                    {
+                        std::cout << "this number can't be modified." << std::endl;
+                    }
                 }
                 else
                 {
-                    // 向可编辑格填入正式数字(1-9)成功后，清除该格笔记
-                    int fillValue = key - '0';
-                    if (fillValue >= 1 && fillValue <= 9)
-                        clearNoteAt(_cur_point);
-                    _vCommand.push_back(std::move(oCommand));  // XXX: move without move constructor
+                    _vCommand.push_back(std::move(oCommand));  // 拷贝构造复制笔记快照
                     show();
                     continue;
                 }
@@ -496,6 +502,89 @@ point_t CScene::getCurPoint()
 {
     return _cur_point;
 }
+
+// 普通模式下编辑正式数字：写入前判断是否真实改变，并回填编辑前快照
+bool CScene::applyNumberEdit(const point_t &p, int newValue, int &preValue, uint16_t &preNotes)
+{
+    const int idx = p.x + p.y * 9;
+    point_value_t &ref = _map[idx];
+
+    // 固定格不可编辑
+    if (ref.state != State::ERASED)
+        return false;
+
+    // 空格按 0 或写入相同数字：状态未改变，不作为一步有效编辑
+    if (ref.value == newValue)
+        return false;
+
+    preValue = ref.value;
+    preNotes = _notes[idx];
+
+    ref.value = newValue;
+    if (newValue >= 1 && newValue <= 9)
+    {
+        // 填入正式数字的同时清除笔记，作为单步操作
+        _notes[idx] = 0;
+    }
+
+    return true;
+}
+
+// 笔记模式下切换某数字笔记：仅可编辑空格生效，切换必然改变状态
+bool CScene::applyNoteToggle(const point_t &p, int num, uint16_t &preNotes)
+{
+    if (!isEditable(p))
+        return false;
+
+    if (num < 1 || num > 9)
+        return false;
+
+    const int idx = p.x + p.y * 9;
+    preNotes = _notes[idx];
+    _notes[idx] ^= static_cast<uint16_t>(1u << (num - 1));
+    return true;
+}
+
+// 笔记模式下清空当前格全部笔记：空笔记不入栈
+bool CScene::applyNoteClear(const point_t &p, uint16_t &preNotes)
+{
+    if (!isEditable(p))
+        return false;
+
+    const int idx = p.x + p.y * 9;
+    if (_notes[idx] == 0)
+        return false;
+
+    preNotes = _notes[idx];
+    _notes[idx] = 0;
+    return true;
+}
+
+// 撤销时同时恢复正式数字、笔记，并把光标移回编辑发生的位置
+bool CScene::restoreCell(const point_t &p, int value, uint16_t noteMask)
+{
+    const int idx = p.x + p.y * 9;
+
+    // 防御损坏存档中的命令改写到固定格
+    if (_map[idx].state != State::ERASED)
+        return false;
+
+    _map[idx].value = value;
+    _notes[idx] = noteMask;
+    _cur_point = p;
+    return true;
+}
+
+bool CScene::isFixedCell(const point_t &p) const
+{
+    return _map[p.x + p.y * 9].state != State::ERASED;
+}
+
+uint16_t CScene::getNoteMask(const point_t &p) const
+{
+    return _notes[p.x + p.y * 9];
+}
+
 // 计算某可填写空格的全部候选数字（1-9 中在行/列/宫内均未出现的数字）
 std::vector<int> CScene::getCandidates(const point_t &p) const
 {
@@ -532,30 +621,6 @@ bool CScene::isEditable(const point_t &p) const
     return pv.state == State::ERASED && pv.value == 0;
 }
 
-// 笔记模式下的数字按键处理：0 清空，1-9 切换对应数字笔记
-void CScene::handleNoteInput(int num)
-{
-    // 仅对可编辑空格维护笔记，其它格忽略
-    if (!isEditable(_cur_point))
-        return;
-
-    int idx = _cur_point.x + _cur_point.y * 9;
-    if (num == 0)
-    {
-        _notes[idx] = 0; // 清空当前格全部笔记
-    }
-    else if (num >= 1 && num <= 9)
-    {
-        // 允许记录任意 1-9，即使不符合当前候选条件也不拦截
-        _notes[idx] ^= static_cast<uint16_t>(1u << (num - 1));
-    }
-}
-
-// 清除某格的全部笔记
-void CScene::clearNoteAt(const point_t &p)
-{
-    _notes[p.x + p.y * 9] = 0;
-}
 
 // 获取某格的全部笔记数字（升序）
 std::vector<int> CScene::getNotes(const point_t &p) const

@@ -22,6 +22,15 @@ class CScene
     bool setPointValue(const point_t&, const int);
     point_t getCurPoint();
 
+    // 原子编辑接口：返回是否真实改变了格子状态，并回填编辑前快照
+    bool applyNumberEdit(const point_t &p, int newValue, int &preValue, uint16_t &preNotes);
+    bool applyNoteToggle(const point_t &p, int num, uint16_t &preNotes);
+    bool applyNoteClear(const point_t &p, uint16_t &preNotes);
+    // 撤销恢复：正式数字、笔记、光标同时恢复；固定格拒绝
+    bool restoreCell(const point_t &p, int value, uint16_t noteMask);
+    bool isFixedCell(const point_t &p) const;
+    uint16_t getNoteMask(const point_t &p) const;
+
     void eraseRandomGrids(const int count);
     bool isComplete();
 
@@ -38,8 +47,7 @@ class CScene
     void printUnderline(int line_no = -1) const;
     std::vector<int> getCandidates(const point_t &p) const; // 计算某空格的全部候选数字
     bool isEditable(const point_t &p) const;                // 是否为可编辑空格（ERASED 且无正式数字）
-    void handleNoteInput(int num);                          // 笔记模式下的数字按键处理
-    void clearNoteAt(const point_t &p);                     // 清除某格全部笔记
+
     std::vector<int> getNotes(const point_t &p) const;      // 获取某格的全部笔记数字
     void printStatusBar() const;                            // 棋盘下方状态栏
 
