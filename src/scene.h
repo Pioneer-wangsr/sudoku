@@ -35,11 +35,14 @@ class CScene
     void setValue(const int);
     void setValue(const point_t &, const int);
     void printUnderline(int line_no = -1) const;
+    std::vector<int> getCandidates(const point_t &p) const; // 计算某空格的全部候选数字
+    void printStatusBar() const;                            // 棋盘下方状态栏
 
 private:
     KeyMap *keyMap{};
     int _max_column;
     point_t _cur_point;
+    bool _show_candidates{false}; // 候选数字提示开关，默认关闭
     CBlock _column_block[9];
     CBlock _row_block[9];
     CBlock _xy_block[3][3];

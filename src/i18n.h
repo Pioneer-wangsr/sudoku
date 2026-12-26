@@ -25,6 +25,13 @@ class I18n {
     CONGRATULATION,
     NOT_COMPLETED,
     ASK_DIFFICULTY,
+    CANDIDATE_HINT,
+    CANDIDATE_ON,
+    CANDIDATE_OFF,
+    CANDIDATE_TOGGLE_TIP,
+    CANDIDATE_LABEL,
+    CANDIDATE_NONE,
+    CANDIDATE_EMPTY,
   };
   using Dict = std::map<Key, std::string>;
 

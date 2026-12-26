@@ -47,6 +47,8 @@ void CScene::show() const
         else block.print(-1, highlighted_num);
         printUnderline(row);
     }
+
+    printStatusBar();
 }
 
 void CScene::setMode(KeyMode mode)
@@ -272,6 +274,13 @@ void CScene::play()
                 continue;
             }
         }
+        if (key == keyMap->CANDIDATE || key == 'C')
+        {
+            // 开关候选数字提示
+            _show_candidates = !_show_candidates;
+            show();
+            continue;
+        }
         if (key == keyMap->ESC)
         {
             message(I18n::Instance().Get(I18n::Key::ASK_QUIT));
@@ -463,4 +472,75 @@ bool CScene::setPointValue(const point_t &stPoint, const int nValue)
 point_t CScene::getCurPoint()
 {
     return _cur_point;
+}
+// 计算某可填写空格的全部候选数字（1-9 中在行/列/宫内均未出现的数字）
+std::vector<int> CScene::getCandidates(const point_t &p) const
+{
+    bool used[10] = {false};
+
+    const CBlock &row_block = _row_block[p.y];
+    const CBlock &column_block = _column_block[p.x];
+    const CBlock &xy_block = _xy_block[p.y / 3][p.x / 3];
+
+    for (int i = 0; i < 9; ++i)
+    {
+        int v = row_block.getNumberValue(i);
+        if (v >= 1 && v <= 9) used[v] = true;
+
+        v = column_block.getNumberValue(i);
+        if (v >= 1 && v <= 9) used[v] = true;
+
+        v = xy_block.getNumberValue(i);
+        if (v >= 1 && v <= 9) used[v] = true;
+    }
+
+    std::vector<int> candidates;
+    for (int n = 1; n <= 9; ++n)
+    {
+        if (!used[n]) candidates.push_back(n);
+    }
+    return candidates;
+}
+
+// 棋盘下方状态栏：显示候选提示开关状态，以及当前格候选数字
+void CScene::printStatusBar() const
+{
+    const I18n &i18n = I18n::Instance();
+
+    std::cout << Color::Modifier(Color::BOLD, Color::BG_DEFAULT, Color::FG_CYAN)
+              << i18n.Get(I18n::Key::CANDIDATE_HINT) << ": "
+              << (this->_show_candidates ? i18n.Get(I18n::Key::CANDIDATE_ON)
+                                         : i18n.Get(I18n::Key::CANDIDATE_OFF))
+              << "  (" << i18n.Get(I18n::Key::CANDIDATE_TOGGLE_TIP) << ")"
+              << Color::Modifier();
+
+    if (this->_show_candidates)
+    {
+        const point_value_t &cur = _map[_cur_point.x + _cur_point.y * 9];
+        if (cur.state == State::ERASED && cur.value == 0)
+        {
+            // 光标位于可填写空格：显示候选数字（冲突导致为空时显示“无”）
+            std::vector<int> candidates = getCandidates(_cur_point);
+            std::cout << " | " << i18n.Get(I18n::Key::CANDIDATE_LABEL) << ": ";
+            if (candidates.empty())
+            {
+                std::cout << i18n.Get(I18n::Key::CANDIDATE_EMPTY);
+            }
+            else
+            {
+                for (size_t i = 0; i < candidates.size(); ++i)
+                {
+                    if (i > 0) std::cout << ' ';
+                    std::cout << candidates[i];
+                }
+            }
+        }
+        else
+        {
+            // 固定格或已填正式数字格：不显示空格候选数
+            std::cout << " | " << i18n.Get(I18n::Key::CANDIDATE_NONE);
+        }
+    }
+
+    std::cout << std::endl;
 }

@@ -15,6 +15,13 @@ I18n::Dict english = {
     {I18n::Key::CONGRATULATION, "Congratulation! You Win!"},
     {I18n::Key::NOT_COMPLETED, "Sorry, not completed."},
     {I18n::Key::ASK_DIFFICULTY, "Select difficulty: 1 Easy 2 Normal 3 Hard"},
+    {I18n::Key::CANDIDATE_HINT, "Candidate hints"},
+    {I18n::Key::CANDIDATE_ON, "ON"},
+    {I18n::Key::CANDIDATE_OFF, "OFF"},
+    {I18n::Key::CANDIDATE_TOGGLE_TIP, "press c to toggle"},
+    {I18n::Key::CANDIDATE_LABEL, "Candidates"},
+    {I18n::Key::CANDIDATE_NONE, "current cell is fixed or filled, no candidates"},
+    {I18n::Key::CANDIDATE_EMPTY, "None"},
 };
 I18n::Dict chinese = {
     {I18n::Key::ASK_KEY_MAP, "设置按键模式: 1 WASD 2 VIM"},
@@ -29,6 +36,13 @@ I18n::Dict chinese = {
     {I18n::Key::CONGRATULATION, "恭喜! 你解开了谜题!"},
     {I18n::Key::NOT_COMPLETED, "对不起, 还未完成"},
     {I18n::Key::ASK_DIFFICULTY, "设置难度: 1简单 2普通 3困难"},
+    {I18n::Key::CANDIDATE_HINT, "候选数字提示"},
+    {I18n::Key::CANDIDATE_ON, "开"},
+    {I18n::Key::CANDIDATE_OFF, "关"},
+    {I18n::Key::CANDIDATE_TOGGLE_TIP, "按 c 切换"},
+    {I18n::Key::CANDIDATE_LABEL, "候选数字"},
+    {I18n::Key::CANDIDATE_NONE, "当前格不可填，无候选数字"},
+    {I18n::Key::CANDIDATE_EMPTY, "无"},
 };
 
 // Default English
