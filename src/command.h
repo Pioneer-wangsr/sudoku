@@ -21,12 +21,14 @@ public:
     CCommand(CScene* pOwner);
     CCommand(CScene *pOwner, CommandType type);
     CCommand(CScene *pOwner, const point_t &point, int preValue, int curValue,
-             uint16_t preNotes = 0, CommandType type = CommandType::NUMBER);
+             uint16_t preNotes = 0, uint16_t curNotes = 0,
+             CommandType type = CommandType::NUMBER);
     CCommand(const CCommand &);
     ~CCommand();
 
     bool execute(int nInputValue);
     void undo();
+    void redo();
     point_t getPoint() { return _stPoint; }
     int getPreValue() { return _nPreValue; }
     int getCurValue() { return _nCurValue; }
@@ -44,6 +46,7 @@ private:
     int _nPreValue{0};
     int _nCurValue{0};
     uint16_t _preNotes{0};               // 编辑前的笔记位掩码快照
+    uint16_t _curNotes{0};               // 编辑完成后的笔记位掩码快照
     CommandType _type{CommandType::NUMBER};
 };
 

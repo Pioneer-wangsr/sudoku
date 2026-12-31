@@ -87,6 +87,7 @@ void CScene::init()
 {
     memset(_map, UNSELECTED, sizeof(_map));
     memset(_notes, 0, sizeof(_notes)); // 场景初始化时清空全部笔记，保证干净状态
+    _vRedoCommand.clear();             // 场景初始化时清空重做栈
 
     int col = 0;
     int row = 0;
@@ -272,6 +273,7 @@ void CScene::play()
                 if (oCommand.execute(inputValue))
                 {
                     _vCommand.push_back(std::move(oCommand));
+                    _vRedoCommand.clear();  // 新有效编辑后重做栈失效
                 }
                 show();
                 continue;
@@ -291,6 +293,7 @@ void CScene::play()
                 else
                 {
                     _vCommand.push_back(std::move(oCommand));  // 拷贝构造复制笔记快照
+                    _vRedoCommand.clear();                     // 新有效编辑后重做栈失效
                     show();
                     continue;
                 }
@@ -342,7 +345,20 @@ void CScene::play()
           } else {
             CCommand &oCommand = _vCommand.back();
             oCommand.undo();
+            _vRedoCommand.push_back(oCommand);  // 撤销成功：压入重做栈
             _vCommand.pop_back();
+            show();
+          }
+        }
+        else if (key == keyMap->REDO)
+        {
+          if (_vRedoCommand.empty()) {
+            message(I18n::Instance().Get(I18n::Key::REDO_ERROR));
+          } else {
+            CCommand &oCommand = _vRedoCommand.back();
+            oCommand.redo();
+            _vCommand.push_back(oCommand);  // 压回撤销栈
+            _vRedoCommand.pop_back();
             show();
           }
         }

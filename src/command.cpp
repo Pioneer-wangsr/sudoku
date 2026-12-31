@@ -8,9 +8,9 @@ CCommand::CCommand(CScene *pOwner, CommandType type) : _pOwner(pOwner), _type(ty
 {}
 
 CCommand::CCommand(CScene *pOwner, const point_t &point, int preValue, int curValue,
-                   uint16_t preNotes, CommandType type)
+                   uint16_t preNotes, uint16_t curNotes, CommandType type)
     : _pOwner(pOwner), _stPoint(point), _nPreValue(preValue), _nCurValue(curValue),
-      _preNotes(preNotes), _type(type) {}
+      _preNotes(preNotes), _curNotes(curNotes), _type(type) {}
 
 CCommand::CCommand(const CCommand &rhs)
 : _pOwner(rhs._pOwner)
@@ -18,6 +18,7 @@ CCommand::CCommand(const CCommand &rhs)
 , _nPreValue(rhs._nPreValue)
 , _nCurValue(rhs._nCurValue)
 , _preNotes(rhs._preNotes)
+, _curNotes(rhs._curNotes)
 , _type(rhs._type)
 {}
 
@@ -58,6 +59,10 @@ bool CCommand::execute(int nInputValue)
         break;
     }
 
+    // 记录编辑完成后的笔记掩码，供 redo 一步恢复
+    if (changed)
+        _curNotes = _pOwner->getNoteMask(_stPoint);
+
     return changed;
 }
 
@@ -67,6 +72,16 @@ void CCommand::undo()
     {
         // 同时恢复正式数字与笔记，并把光标移回编辑发生的位置
         _pOwner->restoreCell(_stPoint, _nPreValue, _preNotes);
+    }
+
+    return;
+}
+void CCommand::redo()
+{
+    if (_pOwner)
+    {
+        // 一步恢复光标位置、正式数字与笔记到编辑完成后的状态
+        _pOwner->restoreCell(_stPoint, _nCurValue, _curNotes);
     }
 
     return;

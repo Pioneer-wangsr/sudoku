@@ -64,6 +64,7 @@ private:
     point_value_t _map[81];
 
     std::vector<CCommand> _vCommand;
+    std::vector<CCommand> _vRedoCommand;
 };
 
 #endif
