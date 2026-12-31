@@ -40,6 +40,9 @@ class I18n {
     NOTE_LABEL,
     NOTE_EMPTY,
     NOTE_NONE,
+    ASK_SAVE_MODE,
+    SAVE_SUCCESS,
+    SAVE_FAIL,
   };
   using Dict = std::map<Key, std::string>;
 

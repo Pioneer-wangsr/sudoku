@@ -88,6 +88,7 @@ void CScene::init()
     memset(_map, UNSELECTED, sizeof(_map));
     memset(_notes, 0, sizeof(_notes)); // 场景初始化时清空全部笔记，保证干净状态
     _vRedoCommand.clear();             // 场景初始化时清空重做栈
+    _loaded_filename.clear();          // 新局不关联任何读档文件
 
     int col = 0;
     int row = 0;
@@ -193,64 +194,169 @@ bool CScene::isComplete()
     return true;
 }
 
+namespace {
+
+// V2 存档首行版本标识，用于拒绝旧版/非法存档
+constexpr const char *kSaveMagic = "SUDOKU_SAVE_V2";
+
+// 命令类型与存档整数值的显式映射，避免枚举重排破坏已有存档
+int commandTypeToInt(CommandType type) {
+    switch (type) {
+    case CommandType::NUMBER:
+        return 0;
+    case CommandType::NOTE_TOGGLE:
+        return 1;
+    case CommandType::NOTE_CLEAR:
+        return 2;
+    }
+    return 0;
+}
+
+bool intToCommandType(int value, CommandType &out) {
+    switch (value) {
+    case 0:
+        out = CommandType::NUMBER;
+        return true;
+    case 1:
+        out = CommandType::NOTE_TOGGLE;
+        return true;
+    case 2:
+        out = CommandType::NOTE_CLEAR;
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+// 新局保存：保持原版“不覆盖已有文件”的语义
 bool CScene::save(const char *filename) {
   auto filepath = std::filesystem::path(filename);
   if (std::filesystem::exists(filepath)) {
     return false;
   }
+  return writeSaveFile(filename);
+}
 
-    std::fstream fs;
-    fs.open(filename, std::fstream::in | std::fstream::out | std::fstream::app);
+// 无条件截断写入完整 V2 存档（覆盖场景复用）
+bool CScene::writeSaveFile(const std::string &filename) {
+    std::ofstream fs(filename, std::ios::trunc);
+    if (!fs.is_open()) {
+        return false;
+    }
 
-    // save _map
+    // 版本标识
+    fs << kSaveMagic << '\n';
+
+    // 81 格：value state noteMask
     for (int i = 0; i < 81; i++) {
-        fs << _map[i].value << ' ' << static_cast<int>(_map[i].state) << std::endl;
+        fs << _map[i].value << ' ' << static_cast<int>(_map[i].state) << ' '
+           << _notes[i] << '\n';
     }
 
-    // save _cur_point
-    fs << _cur_point.x << ' ' << _cur_point.y << std::endl;
+    // 光标
+    fs << _cur_point.x << ' ' << _cur_point.y << '\n';
 
-    // save _vCommand
-    fs << _vCommand.size() << std::endl;
-    for (CCommand command : _vCommand) {
-        point_t point = command.getPoint();
-        fs << point.x << ' ' << point.y << ' '
-           << command.getPreValue() << ' '
-           << command.getCurValue() << std::endl;
-    }
+    // 模式与候选提示开关
+    fs << (this->_note_mode ? 1 : 0) << ' ' << (this->_show_candidates ? 1 : 0) << '\n';
 
+    // 撤销栈与重做栈
+    saveCommandList(fs, _vCommand);
+    saveCommandList(fs, _vRedoCommand);
+
+    // 写盘失败检测：任何写入错误都返回 false，避免误报保存成功
+    fs.flush();
+    bool ok = static_cast<bool>(fs);
     fs.close();
-    return true;
+    if (fs.fail()) {
+        ok = false;
+    }
+    return ok;
+}
+
+// 序列化一条命令栈：先写条数，再逐条写 7 个字段
+void CScene::saveCommandList(std::ostream &os, std::vector<CCommand> &cmds) {
+    os << cmds.size() << '\n';
+    for (CCommand &command : cmds) {
+        point_t point = command.getPoint();
+        os << point.x << ' ' << point.y << ' '
+           << command.getPreValue() << ' ' << command.getCurValue() << ' '
+           << command.getPreNotes() << ' ' << command.getCurNotes() << ' '
+           << commandTypeToInt(command.getType()) << '\n';
+    }
+}
+
+// 反序列化一条命令栈
+void CScene::loadCommandList(std::istream &is, std::vector<CCommand> &cmds) {
+    size_t count = 0;
+    is >> count;
+    for (size_t i = 0; i < count && is; ++i) {
+        point_t point;
+        int preValue = 0, curValue = 0, preNotes = 0, curNotes = 0, typeInt = 0;
+        is >> point.x >> point.y >> preValue >> curValue >> preNotes >> curNotes >> typeInt;
+        CommandType type = CommandType::NUMBER;
+        if (!is || !intToCommandType(typeInt, type)) {
+            is.setstate(std::ios::failbit);
+            break;
+        }
+        cmds.emplace_back(this, point, preValue, curValue,
+                         static_cast<uint16_t>(preNotes),
+                         static_cast<uint16_t>(curNotes), type);
+    }
 }
 
 bool CScene::load(const char *filename) {
-  auto filepath = std::filesystem::path(filename);
-  if (!std::filesystem::exists(filepath)) {
-    return false;
-  }
-
-    std::fstream fs;
-    fs.open(filename, std::fstream::in | std::fstream::out | std::fstream::app);
-
-    // load _map
-    for (int i = 0; i < 81; i++) {
-        int tmpState;
-        fs >> _map[i].value >> tmpState;
-        _map[i].state = static_cast<State>(tmpState);
+    auto filepath = std::filesystem::path(filename);
+    if (!std::filesystem::exists(filepath)) {
+        return false;
     }
 
-    // load _cur_point
+    std::ifstream fs(filename);
+    if (!fs.is_open()) {
+        return false;
+    }
+
+    // 校验版本标识，不兼容旧版存档
+    std::string magic;
+    fs >> magic;
+    if (magic != kSaveMagic) {
+        return false;
+    }
+
+    // 读档前重置本局状态，避免重复加载累加命令栈
+    _vCommand.clear();
+    _vRedoCommand.clear();
+    memset(_notes, 0, sizeof(_notes));
+
+    // 81 格：value state noteMask
+    for (int i = 0; i < 81; i++) {
+        int value = 0, tmpState = 0, noteMask = 0;
+        fs >> value >> tmpState >> noteMask;
+        _map[i].value = value;
+        _map[i].state = static_cast<State>(tmpState);
+        _notes[i] = static_cast<uint16_t>(noteMask);
+    }
+
+    // 光标
     fs >> _cur_point.x >> _cur_point.y;
 
-    // load _vCommand
-    int commandSize;
-    fs >> commandSize;
-    for (int i = 0; i < commandSize; i++) {
-        point_t point;
-        int preValue, curValue;
-        fs >> point.x >> point.y >> preValue >> curValue;
-        _vCommand.emplace_back(this, point, preValue, curValue);
+    // 模式与候选提示开关
+    int noteMode = 0, showCandidates = 0;
+    fs >> noteMode >> showCandidates;
+    _note_mode = (noteMode != 0);
+    _show_candidates = (showCandidates != 0);
+
+    // 撤销栈与重做栈
+    loadCommandList(fs, _vCommand);
+    loadCommandList(fs, _vRedoCommand);
+
+    if (!fs) {
+        return false;
     }
+
+    // 记录当前读档文件名，供后续“覆盖原存档”使用
+    _loaded_filename = filename;
     return true;
 }
 
@@ -322,16 +428,65 @@ void CScene::play()
             {
                 message(I18n::Instance().Get(I18n::Key::ASK_SAVE));
                 std::cin >> strInput;
-                if (strInput[0] == 'y' || strInput[0] == 'Y') {
-                  do {
-                    message(I18n::Instance().Get(I18n::Key::ASK_SAVE_PATH));
-                    std::cin >> strInput;
-                    if (!save(strInput.c_str())) {
-                      message(I18n::Instance().Get(I18n::Key::FILE_EXIST_ERROR));
-                    } else {
-                      break;
+                if (strInput[0] == 'y' || strInput[0] == 'Y')
+                {
+                    if (_loaded_filename.empty())
+                    {
+                        // 新局：保持原版逻辑，输入路径，不覆盖已有文件
+                        do {
+                            message(I18n::Instance().Get(I18n::Key::ASK_SAVE_PATH));
+                            std::cin >> strInput;
+                            if (!save(strInput.c_str())) {
+                                message(I18n::Instance().Get(I18n::Key::FILE_EXIST_ERROR));
+                            } else {
+                                break;
+                            }
+                        } while (true);
                     }
-                  } while (true);
+                    else
+                    {
+                        // 读档局：选择覆盖原存档或另存为新文件
+                        while (true)
+                        {
+                            message(I18n::Instance().Get(I18n::Key::ASK_SAVE_MODE));
+                            std::cin >> strInput;
+                            if (strInput == "1")
+                            {
+                                // 覆盖原存档：直接截断覆写
+                                if (writeSaveFile(_loaded_filename)) {
+                                    message(I18n::Instance().Get(I18n::Key::SAVE_SUCCESS));
+                                } else {
+                                    message(I18n::Instance().Get(I18n::Key::SAVE_FAIL));
+                                }
+                                break;
+                            }
+                            else if (strInput == "2")
+                            {
+                                // 另存为新文件：不允许静默覆盖已有文件
+                                std::string newFile;
+                                do {
+                                    message(I18n::Instance().Get(I18n::Key::ASK_SAVE_PATH));
+                                    std::cin >> newFile;
+                                    if (std::filesystem::exists(std::filesystem::path(newFile))) {
+                                        message(I18n::Instance().Get(I18n::Key::FILE_EXIST_ERROR));
+                                    } else {
+                                        break;
+                                    }
+                                } while (true);
+                                if (writeSaveFile(newFile)) {
+                                    _loaded_filename = newFile; // 后续覆盖将指向新文件
+                                    message(I18n::Instance().Get(I18n::Key::SAVE_SUCCESS));
+                                } else {
+                                    message(I18n::Instance().Get(I18n::Key::SAVE_FAIL));
+                                }
+                                break;
+                            }
+                            else
+                            {
+                                message(I18n::Instance().Get(I18n::Key::INPUT_ERROR));
+                            }
+                        }
+                    }
                 }
                 exit(0);
             } else {

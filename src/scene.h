@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 #include "common.h"
 #include "block.h"
@@ -51,6 +52,10 @@ class CScene
     std::vector<int> getNotes(const point_t &p) const;      // 获取某格的全部笔记数字
     void printStatusBar() const;                            // 棋盘下方状态栏
 
+    bool writeSaveFile(const std::string &filename);                    // 无条件截断写入 V2 存档
+    void saveCommandList(std::ostream &os, std::vector<CCommand> &cmds); // 序列化一条命令栈
+    void loadCommandList(std::istream &is, std::vector<CCommand> &cmds); // 反序列化一条命令栈
+
 private:
     KeyMap *keyMap{};
     int _max_column;
@@ -65,6 +70,8 @@ private:
 
     std::vector<CCommand> _vCommand;
     std::vector<CCommand> _vRedoCommand;
+
+    std::string _loaded_filename; // 当前读档文件名，新局为空
 };
 
 #endif

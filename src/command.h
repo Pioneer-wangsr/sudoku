@@ -33,6 +33,7 @@ public:
     int getPreValue() { return _nPreValue; }
     int getCurValue() { return _nCurValue; }
     uint16_t getPreNotes() { return _preNotes; }
+    uint16_t getCurNotes() { return _curNotes; }
     CommandType getType() { return _type; }
     void setPoint(const point_t &point) { _stPoint = point; }
     void setPreValue(int preValue) { _nPreValue = preValue; }

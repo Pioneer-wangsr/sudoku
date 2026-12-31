@@ -30,6 +30,9 @@ I18n::Dict english = {
     {I18n::Key::NOTE_LABEL, "Notes"},
     {I18n::Key::NOTE_EMPTY, "None"},
     {I18n::Key::NOTE_NONE, "current cell is fixed or filled, no notes"},
+    {I18n::Key::ASK_SAVE_MODE, "Loaded from a save file. 1 Overwrite original  2 Save as new file"},
+    {I18n::Key::SAVE_SUCCESS, "Game saved."},
+    {I18n::Key::SAVE_FAIL, "Failed to save the game."},
 };
 I18n::Dict chinese = {
     {I18n::Key::ASK_KEY_MAP, "设置按键模式: 1 WASD 2 VIM"},
@@ -59,6 +62,9 @@ I18n::Dict chinese = {
     {I18n::Key::NOTE_LABEL, "笔记"},
     {I18n::Key::NOTE_EMPTY, "无"},
     {I18n::Key::NOTE_NONE, "当前格不可填写，无笔记"},
+    {I18n::Key::ASK_SAVE_MODE, "当前为读档局，请选择: 1 覆盖原存档 2 另存为新文件"},
+    {I18n::Key::SAVE_SUCCESS, "存档已保存"},
+    {I18n::Key::SAVE_FAIL, "存档保存失败"},
 };
 
 // Default English
